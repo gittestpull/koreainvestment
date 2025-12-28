@@ -13,6 +13,11 @@ from collections import namedtuple
 from collections.abc import Callable
 from datetime import datetime
 from io import StringIO
+import os
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 import pandas as pd
 
@@ -37,7 +42,7 @@ config_root = os.path.join(os.path.expanduser("~"), "KIS", "config")
 # token_tmp = config_root + 'KIS000000'  # 토큰 로컬저장시 파일 이름 지정, 파일이름을 토큰값이 유추가능한 파일명은 삼가바랍니다.
 # token_tmp = config_root + 'KIS' + datetime.today().strftime("%Y%m%d%H%M%S")  # 토큰 로컬저장시 파일명 년월일시분초
 token_tmp = os.path.join(
-    config_root, f"KIS{datetime.today().strftime("%Y%m%d")}"
+    config_root, f"KIS{datetime.today().strftime('%Y%m%d')}"
 )  # 토큰 로컬저장시 파일명 년월일
 
 # 접근토큰 관리하는 파일 존재여부 체크, 없으면 생성
@@ -150,8 +155,8 @@ def changeTREnv(token_key, svr="prod", product=_cfg["my_prod"]):
         _isPaper = True
         _smartSleep = 0.5
 
-    cfg["my_app"] = _cfg[ak1]
-    cfg["my_sec"] = _cfg[ak2]
+    cfg["my_app"] = os.getenv("KIS_APP_KEY", _cfg[ak1])
+    cfg["my_sec"] = os.getenv("KIS_APP_SECRET", _cfg[ak2])
 
     if svr == "prod" and product == "01":  # 실전투자 주식투자, 위탁계좌, 투자계좌
         cfg["my_acct"] = _cfg["my_acct_stock"]
@@ -205,8 +210,13 @@ def auth(svr="prod", product=_cfg["my_prod"], url=None):
         ak2 = "paper_sec"  # 앱시크리트 (모의투자용)
 
     # 앱키, 앱시크리트 가져오기
-    p["appkey"] = _cfg[ak1]
-    p["appsecret"] = _cfg[ak2]
+    # Use environment variables if available, otherwise fall back to config file
+    if svr == "prod":
+        p["appkey"] = os.getenv("KIS_APP_KEY", _cfg[ak1])
+        p["appsecret"] = os.getenv("KIS_APP_SECRET", _cfg[ak2])
+    else:
+        p["appkey"] = _cfg[ak1]
+        p["appsecret"] = _cfg[ak2]
 
     # 기존 발급된 토큰이 있는지 확인
     saved_token = read_token()  # 기존 발급 토큰 확인
@@ -481,8 +491,12 @@ def auth_ws(svr="prod", product=_cfg["my_prod"]):
         ak1 = "paper_app"
         ak2 = "paper_sec"
 
-    p["appkey"] = _cfg[ak1]
-    p["secretkey"] = _cfg[ak2]
+    if svr == "prod":
+        p["appkey"] = os.getenv("KIS_APP_KEY", _cfg[ak1])
+        p["secretkey"] = os.getenv("KIS_APP_SECRET", _cfg[ak2])
+    else:
+        p["appkey"] = _cfg[ak1]
+        p["secretkey"] = _cfg[ak2]
 
     url = f"{_cfg[svr]}/oauth2/Approval"
     res = requests.post(url, data=json.dumps(p), headers=_getBaseHeader())  # 토큰 발급
